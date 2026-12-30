@@ -411,6 +411,22 @@ export class JournalComponent implements AfterViewInit {
     }
   }
 
+  @HostListener('window:keydown.escape', ['$event'])
+  onSidebarEscape(event: Event) {
+    if (!this.sidebarOpen || event.defaultPrevented || (event instanceof KeyboardEvent && event.repeat) || this._dialog.openDialogs.length) {
+      return;
+    }
+
+    const form = this.journalFormComponent();
+    // Address search and preview handle Escape before the editor closes.
+    if (this._search.addressPreview() || form.messageContentEl()?.addressSelection()) {
+      return;
+    }
+
+    event.preventDefault();
+    form.closeForm();
+  }
+
   @HostListener('window:keydown', ['$event'])
   pressPlus(event: KeyboardEvent) {
     //numpad + or swiss german layout for +:
