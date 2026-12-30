@@ -82,6 +82,17 @@ test.describe('Journal', () => {
     await expect(secondEntryRow).toBeVisible();
   });
 
+  test('Escape closes the journal entry sidebar without leaving the journal', async ({ page }) => {
+    await createJournalEntry({ subject: 'Keyboard test' }, page);
+    const row = page.locator('tbody').getByRole('row').filter({ hasText: 'Keyboard test' }).first();
+    await row.click();
+    const sidebar = page.locator('.journal-sidebar');
+    await expect(sidebar).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(sidebar).toBeHidden();
+    await expect(row).toBeVisible();
+  });
+
   test('should draw journal entry', async ({ page }) => {
     await createJournalEntry({ subject: 'To draw' }, page);
 
