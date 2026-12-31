@@ -210,7 +210,7 @@ export class SelectedFeatureComponent implements OnDestroy {
       return false;
     }
 
-    const point = this._drawElementCache[element.id].getOlFeature()?.getGeometry() as SimpleGeometry;
+    const point = this._drawElementCache[element.id]?.getOlFeature()?.getGeometry() as SimpleGeometry;
     return this.isPolygon() && this.selectedFeature !== null && (point?.getCoordinates()?.length ?? 0) > 1;
   }
 
@@ -447,7 +447,8 @@ export class SelectedFeatureComponent implements OnDestroy {
   }
 
   split(element: ZsMapDrawElementState) {
-    this.zsMapStateService.splitPolygon(this._drawElementCache[element.id ?? '']);
+    const drawElement = this._drawElementCache[element.id ?? ''];
+    if (drawElement) this.zsMapStateService.splitPolygon(drawElement);
   }
 
   bringToFront(element: ZsMapDrawElementState) {
