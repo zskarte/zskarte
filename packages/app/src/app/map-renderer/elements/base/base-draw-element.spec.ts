@@ -87,6 +87,30 @@ describe('draw element updates', () => {
     expect(updateMapState).toHaveBeenCalledTimes(2);
   });
 
+  it('flushes merge inputs once without advancing unrelated edits', () => {
+    const { a, drawElements, updateMapState } = setup();
+    a.updateElementFields({
+      name: (draft) => {
+        draft.name = 'A | B';
+      },
+      color: (draft) => {
+        draft.color = 'blue';
+      },
+    });
+    a.setCoordinates([1, 2]);
+    vi.advanceTimersByTime(50);
+    a.flushElementFields(['name', 'coordinates']);
+    expect(drawElements['a']).toEqual({ name: 'A | B', coordinates: [1, 2] });
+    expect(updateMapState).toHaveBeenCalledTimes(1);
+    rename(a, 'A | B | C');
+    vi.advanceTimersByTime(200);
+    expect(drawElements['a'].color).toBe('blue');
+    expect(drawElements['a'].name).toBe('A | B');
+    vi.advanceTimersByTime(50);
+    expect(drawElements['a'].name).toBe('A | B | C');
+    expect(updateMapState).toHaveBeenCalledTimes(3);
+  });
+
   it('skips a missing element even before the deletion notification', () => {
     const { a, drawElements } = setup();
     rename(a, 'old');

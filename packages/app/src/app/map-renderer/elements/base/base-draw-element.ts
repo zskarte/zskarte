@@ -19,7 +19,7 @@ export abstract class ZsMapBaseDrawElement<
   T extends ZsMapDrawElementState = ZsMapDrawElementState,
 > extends ZsMapBaseElement<T> {
   public elementState?: T;
-  private readonly _pendingUpdates = new Map<string, { timer: number; fields: Set<string> }>();
+  private readonly _pendingUpdates = new Map<string, { timer: number; fields: Set<string>; update: FieldUpdate }>();
 
   constructor(
     protected override _id: string,
@@ -123,25 +123,32 @@ export abstract class ZsMapBaseDrawElement<
     if (this._unsubscribe.isStopped || !fields.size) return;
 
     // Keep a multi-field edit in one state change, skipping only fields superseded by later edits.
-    const timer = window.setTimeout(() => {
-      fields.forEach((field) => this._pendingUpdates.delete(field));
-      this._state.updateMapState((draft) => {
-        const element = draft.drawElements?.[this._id];
-        if (element) {
-          fields.forEach((field) => updates[field](element));
-        }
-      });
-    }, 250);
-
-    const pending = { timer, fields };
+    const timer = window.setTimeout(() => this.flushElementFields([...fields]), 250);
     for (const field of fields) {
       const previous = this._pendingUpdates.get(field);
       if (previous) {
         previous.fields.delete(field);
         if (!previous.fields.size) window.clearTimeout(previous.timer);
       }
-      this._pendingUpdates.set(field, pending);
+      this._pendingUpdates.set(field, { timer, fields, update: updates[field] });
     }
+  }
+
+  public flushElementFields(fields: string[]): void {
+    const updates: FieldUpdate[] = [];
+    for (const field of fields) {
+      const pending = this._pendingUpdates.get(field);
+      if (!pending) continue;
+      updates.push(pending.update);
+      this._pendingUpdates.delete(field);
+      pending.fields.delete(field);
+      if (!pending.fields.size) window.clearTimeout(pending.timer);
+    }
+    if (!updates.length) return;
+    this._state.updateMapState((draft) => {
+      const element = draft.drawElements?.[this._id];
+      if (element) updates.forEach((update) => update(element));
+    });
   }
 
   public setCoordinates(coordinates: number[] | number[][] | undefined): void {

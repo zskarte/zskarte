@@ -840,6 +840,9 @@ export class ZsMapStateService {
     const featureA = elementA.getOlFeature() as Feature<SimpleGeometry>;
     const featureB = elementB.getOlFeature() as Feature<SimpleGeometry>;
     if (featureA.getGeometry()?.getType() === 'Polygon' && featureB.getGeometry()?.getType() === 'Polygon') {
+      // A previous merge may still be pending when its result is used in the next merge.
+      elementA.flushElementFields(['name', 'coordinates']);
+      elementB.flushElementFields(['name', 'coordinates']);
       const newCoordinates: number[][] = [];
       featureA
         ?.getGeometry()
