@@ -173,11 +173,7 @@ export class SelectedFeatureComponent implements OnDestroy {
       .observeDrawElements()
       .pipe(takeUntil(this._ngUnsubscribe))
       .subscribe((drawElements) => {
-        for (const element of drawElements) {
-          if (!this._drawElementCache[element.getId()]) {
-            this._drawElementCache[element.getId()] = element;
-          }
-        }
+        this._drawElementCache = Object.fromEntries(drawElements.map((element) => [element.getId(), element]));
       });
 
     this.drawHoleMode = this.zsMapStateService.observeDrawHoleMode().pipe(takeUntil(this._ngUnsubscribe));
@@ -214,7 +210,7 @@ export class SelectedFeatureComponent implements OnDestroy {
       return false;
     }
 
-    const point = this._drawElementCache[element.id].getOlFeature()?.getGeometry() as SimpleGeometry;
+    const point = this._drawElementCache[element.id]?.getOlFeature()?.getGeometry() as SimpleGeometry;
     return this.isPolygon() && this.selectedFeature !== null && (point?.getCoordinates()?.length ?? 0) > 1;
   }
 
@@ -244,9 +240,13 @@ export class SelectedFeatureComponent implements OnDestroy {
       return;
     }
 
-    el.updateElementState((draft) => {
-      Object.entries(update).forEach(([key, value]) => (draft[key] = value));
-    });
+    const updates: Record<string, (draft: ZsMapDrawElementState) => void> = {};
+    for (const [key, value] of Object.entries(update)) {
+      updates[key] = (draft) => {
+        draft[key] = value;
+      };
+    }
+    el.updateElementFields(updates);
   }
 
   updateProperty<T extends keyof ZsMapDrawElementState>(
@@ -261,7 +261,7 @@ export class SelectedFeatureComponent implements OnDestroy {
       el.getOlFeature().changed();
       el.updateElementState((draft) => {
         draft[field as T] = value;
-      });
+      }, field);
     }
   }
 
@@ -447,7 +447,8 @@ export class SelectedFeatureComponent implements OnDestroy {
   }
 
   split(element: ZsMapDrawElementState) {
-    this.zsMapStateService.splitPolygon(this._drawElementCache[element.id ?? '']);
+    const drawElement = this._drawElementCache[element.id ?? ''];
+    if (drawElement) this.zsMapStateService.splitPolygon(drawElement);
   }
 
   bringToFront(element: ZsMapDrawElementState) {

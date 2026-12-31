@@ -227,7 +227,7 @@ export class SidebarJournalEntryComponent implements OnDestroy {
       }
       el.updateElementState((draft) => {
         draft.name = trimmedValue;
-      });
+      }, 'name');
     }
 
     this.refreshTrigger.set(this.refreshTrigger() + 1);

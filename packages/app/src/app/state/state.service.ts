@@ -840,6 +840,9 @@ export class ZsMapStateService {
     const featureA = elementA.getOlFeature() as Feature<SimpleGeometry>;
     const featureB = elementB.getOlFeature() as Feature<SimpleGeometry>;
     if (featureA.getGeometry()?.getType() === 'Polygon' && featureB.getGeometry()?.getType() === 'Polygon') {
+      // A previous merge may still be pending when its result is used in the next merge.
+      elementA.flushElementFields(['name', 'coordinates']);
+      elementB.flushElementFields(['name', 'coordinates']);
       const newCoordinates: number[][] = [];
       featureA
         ?.getGeometry()
@@ -850,13 +853,17 @@ export class ZsMapStateService {
         ?.getCoordinates()
         ?.forEach((c: number[]) => newCoordinates.push(c));
 
-      elementA.updateElementState((draft) => {
-        if (draft.name && elementB.elementState?.name) {
-          draft.name = `${draft.name} | ${elementB.elementState?.name}`;
-        } else if (draft.name || elementB.elementState?.name) {
-          draft.name = draft.name ?? elementB.elementState?.name;
-        }
-        draft.coordinates = newCoordinates;
+      elementA.updateElementFields({
+        name: (draft) => {
+          if (draft.name && elementB.elementState?.name) {
+            draft.name = `${draft.name} | ${elementB.elementState?.name}`;
+          } else if (draft.name || elementB.elementState?.name) {
+            draft.name = draft.name ?? elementB.elementState?.name;
+          }
+        },
+        coordinates: (draft) => {
+          draft.coordinates = newCoordinates;
+        },
       });
       this.removeDrawElement(elementB.getId());
       this.setSelectedFeature(elementA.getId());
