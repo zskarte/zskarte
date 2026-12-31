@@ -8,16 +8,18 @@ import VectorSource from 'ol/source/Vector';
 import { Observable } from 'rxjs';
 import { distinctUntilChanged, map, takeUntil } from 'rxjs/operators';
 import { areCoordinatesEqual } from '../../../helper/coordinates';
-import { debounce } from '../../../helper/debounce';
 import { ZsMapStateService } from '../../../state/state.service';
 import { Signs } from '../../signs';
 import { ZsMapBaseElement } from './base-element';
 import { ZsMapOLFeatureProps } from './ol-feature-props';
 
+type FieldUpdate = (draft: ZsMapDrawElementState) => void;
+
 export abstract class ZsMapBaseDrawElement<
   T extends ZsMapDrawElementState = ZsMapDrawElementState,
 > extends ZsMapBaseElement<T> {
   public elementState?: T;
+  private readonly _pendingUpdates = new Map<string, { timer: number; fields: Set<string> }>();
 
   constructor(
     protected override _id: string,
@@ -104,25 +106,48 @@ export abstract class ZsMapBaseDrawElement<
     );
   }
 
-  // WARN: this logic "debounce" all element changes together not by field
-  // -> if multiple fields are changed with less then 250ms break, the previous field change are lost.
-  private _debouncedUpdateElementState = debounce((updateFn: (draft: ZsMapDrawElementState) => void) => {
-    this._state.updateMapState((draft) => {
-      const element = draft.drawElements?.[this._id];
-      if (element) {
-        updateFn(element);
-      }
-    });
-  }, 250);
+  public override unsubscribe(): void {
+    for (const { timer } of this._pendingUpdates.values()) {
+      window.clearTimeout(timer);
+    }
+    this._pendingUpdates.clear();
+    super.unsubscribe();
+  }
 
-  public updateElementState(updateFn: (draft: ZsMapDrawElementState) => void) {
-    this._debouncedUpdateElementState(updateFn);
+  public updateElementState(update: FieldUpdate, field: string) {
+    this.updateElementFields({ [field]: update });
+  }
+
+  public updateElementFields(updates: Record<string, FieldUpdate>) {
+    const fields = new Set(Object.keys(updates));
+    if (this._unsubscribe.isStopped || !fields.size) return;
+
+    // Keep a multi-field edit in one state change, skipping only fields superseded by later edits.
+    const timer = window.setTimeout(() => {
+      fields.forEach((field) => this._pendingUpdates.delete(field));
+      this._state.updateMapState((draft) => {
+        const element = draft.drawElements?.[this._id];
+        if (element) {
+          fields.forEach((field) => updates[field](element));
+        }
+      });
+    }, 250);
+
+    const pending = { timer, fields };
+    for (const field of fields) {
+      const previous = this._pendingUpdates.get(field);
+      if (previous) {
+        previous.fields.delete(field);
+        if (!previous.fields.size) window.clearTimeout(previous.timer);
+      }
+      this._pendingUpdates.set(field, pending);
+    }
   }
 
   public setCoordinates(coordinates: number[] | number[][] | undefined): void {
-    this._debouncedUpdateElementState((draft: ZsMapDrawElementState) => {
+    this.updateElementState((draft) => {
       draft.coordinates = coordinates;
-    });
+    }, 'coordinates');
   }
 
   public observeLayer(): Observable<string | undefined> {

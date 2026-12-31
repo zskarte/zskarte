@@ -135,7 +135,7 @@ export class MapRendererComponent implements AfterViewInit {
     // Update the state with the new rotation (debounced)
     this.renderer.getCachedDrawElement(id)?.element.updateElementState((draft) => {
       draft.rotation = rotation;
-    });
+    }, 'rotation');
   }
 
   async remove() {

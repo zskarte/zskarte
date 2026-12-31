@@ -850,13 +850,17 @@ export class ZsMapStateService {
         ?.getCoordinates()
         ?.forEach((c: number[]) => newCoordinates.push(c));
 
-      elementA.updateElementState((draft) => {
-        if (draft.name && elementB.elementState?.name) {
-          draft.name = `${draft.name} | ${elementB.elementState?.name}`;
-        } else if (draft.name || elementB.elementState?.name) {
-          draft.name = draft.name ?? elementB.elementState?.name;
-        }
-        draft.coordinates = newCoordinates;
+      elementA.updateElementFields({
+        name: (draft) => {
+          if (draft.name && elementB.elementState?.name) {
+            draft.name = `${draft.name} | ${elementB.elementState?.name}`;
+          } else if (draft.name || elementB.elementState?.name) {
+            draft.name = draft.name ?? elementB.elementState?.name;
+          }
+        },
+        coordinates: (draft) => {
+          draft.coordinates = newCoordinates;
+        },
       });
       this.removeDrawElement(elementB.getId());
       this.setSelectedFeature(elementA.getId());
